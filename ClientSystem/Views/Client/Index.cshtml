@@ -1,0 +1,269 @@
+﻿@{
+    ViewData["Title"] = "Clients";
+}
+
+<h2>Clients</h2>
+
+<!-- Add/Edit Form -->
+<div id="clientForm" style="display:none; max-width:700px;">
+    <input type="hidden" id="clientId" />
+    <div class="form-group mb-2">
+        <label>Salesperson</label>
+        <input type="text" id="salesperson" class="form-control" />
+    </div>
+    <div class="form-group mb-2">
+        <label>Client Name</label>
+        <input type="text" id="clientName" class="form-control" />
+    </div>
+    <div class="form-group mb-2">
+        <label>Status</label>
+        <input type="text" id="status" class="form-control" />
+    </div>
+    <div class="form-group mb-2">
+        <label>Start Date</label>
+        <input type="date" id="startDate" class="form-control" />
+    </div>
+    <div class="form-group mb-2">
+        <label>End Date</label>
+        <input type="date" id="endDate" class="form-control" />
+    </div>
+    <div class="form-group mb-2">
+        <label>Day of Month</label>
+        <input type="number" id="dayOfMonth" min="1" max="31" class="form-control" />
+    </div>
+    <button id="saveBtn" class="btn btn-success mt-2">Save</button>
+    <button id="cancelBtn" class="btn btn-secondary mt-2">Cancel</button>
+</div>
+
+<!-- Add Button -->
+<button id="addNew" class="btn btn-primary mb-3">Add New Client</button>
+
+<!-- Table -->
+<table class="table table-bordered" id="clientsTable">
+    <thead>
+        <tr>
+            <th>Id</th>
+            <th>Salesperson</th>
+            <th>Client Name</th>
+            <th>Status</th>
+            <th>Start Date</th>
+            <th>End Date</th>
+            <th>Day of Month</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+@section Scripts {
+    <script>
+        // ✅ Load all clients
+        function loadClients() {
+            $.get('/Client/GetAll', function (data) {
+                let rows = "";
+                $.each(data, function (i, c) {
+                    rows += `
+                        <tr>
+                            <td>${c.id}</td>
+                            <td>${c.salesperson || ""}</td>
+                            <td>${c.clientName || ""}</td>
+                            <td>${c.status || ""}</td>
+                            <td>${c.startDate ? new Date(c.startDate).toISOString().slice(0,10) : ""}</td>
+                            <td>${c.endDate ? new Date(c.endDate).toISOString().slice(0,10) : ""}</td>
+                            <td>${c.dayOfMonth || ""}</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning editBtn"
+                                    data-id="${c.id}"
+                                    data-salesperson="${c.salesperson || ""}"
+                                    data-clientname="${c.clientName || ""}"
+                                    data-status="${c.status || ""}"
+                                    data-startdate="${c.startDate}"
+                                    data-enddate="${c.endDate}"
+                                    data-dayofmonth="${c.dayOfMonth || ""}">
+                                    Edit
+                                </button>
+                                <button class="btn btn-sm btn-danger deleteBtn" data-id="${c.id}">
+                                    Delete
+                                </button>
+                                <button class="btn btn-sm btn-secondary genInvoiceBtn" data-id="${c.id}">
+                                    Generate Invoice
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+                $("#clientsTable tbody").html(rows);
+            });
+        }
+
+        // ✅ Add new
+        $("#addNew").click(function () {
+            clearForm();
+            $("#clientForm").show();
+        });
+
+        // ✅ Cancel
+        $("#cancelBtn").click(function () {
+            $("#clientForm").hide();
+            clearForm();
+        });
+
+        // ✅ Save (Create / Update)
+        $("#saveBtn").click(function () {
+            let client = {
+                Salesperson: $("#salesperson").val(),
+                ClientName: $("#clientName").val(),
+                Status: $("#status").val(),
+                StartDate: $("#startDate").val(),
+                EndDate: $("#endDate").val(),
+                DayOfMonth: $("#dayOfMonth").val()
+            };
+
+            let clientId = $("#clientId").val();
+            let url;
+
+            if (clientId) {
+                client.Id = parseInt(clientId);
+                url = '/Client/Update';
+            } else {
+                url = '/Client/Create';
+            }
+
+            $.ajax({
+                url: url,
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(client),
+                success: function (res) {
+                    alert(res.message);
+                    if (res.success) {
+                        loadClients();
+                        $("#clientForm").hide();
+                        clearForm();
+                    }
+                },
+                error: function (xhr) {
+                    console.log("Error:", xhr.responseText);
+                    alert("Error saving client.");
+                }
+            });
+        });
+
+        // ✅ Edit
+        $(document).on("click", ".editBtn", function () {
+            $("#clientId").val($(this).data("id"));
+            $("#salesperson").val($(this).data("salesperson"));
+            $("#clientName").val($(this).data("clientname"));
+            $("#status").val($(this).data("status"));
+            $("#startDate").val($(this).data("startdate") ? new Date($(this).data("startdate")).toISOString().slice(0,10) : "");
+            $("#endDate").val($(this).data("enddate") ? new Date($(this).data("enddate")).toISOString().slice(0,10) : "");
+            $("#dayOfMonth").val($(this).data("dayofmonth"));
+
+            $("#clientForm").show();
+        });
+
+        // ✅ Delete
+        $(document).on("click", ".deleteBtn", function () {
+            if (confirm("Are you sure to delete this client?")) {
+                $.post('/Client/Delete', { id: $(this).data("id") }, function (res) {
+                    alert(res.message);
+                    if (res.success) {
+                        loadClients();
+                    }
+                });
+            }
+        });
+                //invoice
+                $(document).on("click", ".genInvoiceBtn", function () {
+            let clientId = $(this).data("id");
+            console.log("👉 Button clicked, clientId =", clientId);
+
+            $.ajax({
+                url: "/Invoice/Generate",
+                type: "POST",
+                data: { clientId: clientId }, // matches parameter name in C#
+                success: function (res) {
+                    console.log("✅ Response:", res);
+                    if (res.success) {
+                        alert("Invoice generated! InvoiceId: " + res.invoiceId);
+                        if (res.pdfUrl) {
+                            window.open(res.pdfUrl, "_blank");
+                        }
+                    } else {
+                        alert("⚠️ Failed: " + res.message);
+                    }
+                },
+                error: function (xhr) {
+                    console.error("❌ AJAX error:", xhr.responseText);
+                    alert("Error generating invoice.");
+                }
+            });
+        });
+                
+        $(function() {
+          $.post('/Invoice/GenerateToday')
+            .done(function(res) {
+              if (!res || !res.success) return;
+              const generated = res.generated || [];
+              if (generated.length === 0) return;
+
+              if (generated.length > 4 && !confirm(`Generated ${generated.length} invoices. Download all?`)) return;
+
+              generated.forEach(item => {
+                const a = document.createElement('a');
+                a.href = item.PdfPath;
+                a.target = '_blank';
+                a.rel = 'noopener';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+              });
+            })
+            .fail(function(xhr) {
+              console.error('GenerateToday failed', xhr);
+            });
+        });
+
+            $.get('/Invoice/TodayGenerated')
+        .done(function(res) {
+          if (!res || !res.success) return;
+
+          const invoices = res.invoices || [];
+          if (invoices.length === 0) return;
+
+          invoices.forEach(item => {
+            if (!item.PdfPath) return; // skip broken entries
+            const a = document.createElement('a');
+            a.href = item.PdfPath;
+            a.target = '_blank';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          });
+        })
+        .fail(function(xhr) {
+          console.error('❌ Failed to load today invoices', xhr);
+        });
+
+
+
+
+
+        // Helpers
+        function clearForm() {
+            $("#clientId").val('');
+            $("#salesperson").val('');
+            $("#clientName").val('');
+            $("#status").val('');
+            $("#startDate").val('');
+            $("#endDate").val('');
+            $("#dayOfMonth").val('');
+        }
+
+        // Load when page ready
+        $(document).ready(function () {
+            loadClients();
+        });
+    </script>
+}
+    

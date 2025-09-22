@@ -1,0 +1,192 @@
+﻿@{
+    ViewBag.Title = "GetClients";
+}
+
+<h2>Clients</h2>
+
+<!-- Add/Edit Form -->
+<div id="clientForm" style="display:none; max-width:700px;">
+    <input type="hidden" id="clientId" />
+    <div class="form-group mb-2">
+        <label>Salesperson</label>
+        <input type="text" id="salesperson" class="form-control" />
+    </div>
+    <div class="form-group mb-2">
+        <label>Client Name</label>
+        <input type="text" id="clientName" class="form-control" />
+    </div>
+    <div class="form-group mb-2">
+        <label>Status</label>
+        <input type="text" id="status" class="form-control" />
+    </div>
+    <div class="form-group mb-2">
+        <label>Start Date</label>
+        <input type="date" id="startDate" class="form-control" />
+    </div>
+    <div class="form-group mb-2">
+        <label>End Date</label>
+        <input type="date" id="endDate" class="form-control" />
+    </div>
+    <div class="form-group mb-2">
+        <label>Day of Month</label>
+        <input type="number" id="dayOfMonth" min="1" max="31" class="form-control" />
+    </div>
+    <button id="saveBtn" class="btn btn-success mt-2">Save</button>
+    <button id="cancelBtn" class="btn btn-secondary mt-2">Cancel</button>
+</div>
+
+<!-- Add Button -->
+<button id="addNew" class="btn btn-primary mb-3">Add New Client</button>
+
+<!-- Table -->
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Id</th>
+            <th>Salesperson</th>
+            <th>Client Name</th>
+            <th>Status</th>
+            <th>Start Date</th>
+            <th>End Date</th>
+            <th>Day of Month</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody id="clientTableBody"></tbody>
+</table>
+
+@section scripts {
+    <script>
+        $(document).ready(function () {
+
+            // Load Clients
+            function loadClients() {
+                $.getJSON('/Client/GetAll', function (clients) {
+                    let rows = '';
+                    $.each(clients, function (i, c) {
+                        rows += `<tr>
+                            <td>${c.id}</td>
+                            <td>${escape(c.salesperson)}</td>
+                            <td>${escape(c.clientName)}</td>
+                            <td>${escape(c.status)}</td>
+                            <td>${formatDate(c.startDate)}</td>
+                            <td>${formatDate(c.endDate)}</td>
+                            <td>${c.dayOfMonth || ''}</td>
+                            <td>
+                                <button class="btn btn-sm btn-info editBtn"
+                                    data-id="${c.id}"
+                                    data-salesperson="${escapeAttr(c.salesperson)}"
+                                    data-clientname="${escapeAttr(c.clientName)}"
+                                    data-status="${escapeAttr(c.status)}"
+                                    data-startdate="${c.startDate ? new Date(c.startDate).toISOString().slice(0,10) : ''}"
+                                    data-enddate="${c.endDate ? new Date(c.endDate).toISOString().slice(0,10) : ''}"
+                                    data-dayofmonth="${c.dayOfMonth || ''}">
+                                    Edit
+                                </button>
+                                <button class="btn btn-sm btn-danger deleteBtn" data-id="${c.id}">Delete</button>
+                            </td>
+                        </tr>`;
+                    });
+                    $("#clientTableBody").html(rows);
+                });
+            }
+
+            loadClients();
+
+            // Add new
+            $("#addNew").click(function () {
+                clearForm();
+                $("#clientForm").show();
+            });
+
+            // Cancel
+            $("#cancelBtn").click(function () {
+                $("#clientForm").hide();
+            });
+
+            // Save (Create / Update)
+            $("#saveBtn").click(function () {
+                let client = {
+                    id: $("#clientId").val(),
+                    salesperson: $("#salesperson").val(),
+                    clientName: $("#clientName").val(),
+                    status: $("#status").val(),
+                    startDate: $("#startDate").val(),
+                    endDate: $("#endDate").val(),
+                    dayOfMonth: $("#dayOfMonth").val()
+                };
+
+                let url = client.id ? '/Client/Update' : '/Client/Create';
+
+                $.ajax({
+                    url: url,
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(client),
+                    success: function (res) {
+                        alert(res.message);
+                        if (res.success) {
+                            loadClients();
+                            $("#clientForm").hide();
+                        }
+                    },
+                    error: function () {
+                        alert("Error saving client");
+                    }
+                });
+            });
+
+            // Edit
+            $(document).on("click", ".editBtn", function () {
+                $("#clientId").val($(this).data("id"));
+                $("#salesperson").val($(this).data("salesperson"));
+                $("#clientName").val($(this).data("clientname"));
+                $("#status").val($(this).data("status"));
+                $("#startDate").val($(this).data("startdate"));
+                $("#endDate").val($(this).data("enddate"));
+                $("#dayOfMonth").val($(this).data("dayofmonth"));
+                $("#clientForm").show();
+            });
+
+            // Delete
+            $(document).on("click", ".deleteBtn", function () {
+                if (confirm("Are you sure to delete this client?")) {
+                    $.post('/Client/Delete', { id: $(this).data("id") }, function (res) {
+                        alert(res.message);
+                        if (res.success) {
+                            loadClients();
+                        }
+                    });
+                }
+            });
+
+            // Helpers
+            function clearForm() {
+                $("#clientId").val('');
+                $("#salesperson").val('');
+                $("#clientName").val('');
+                $("#status").val('');
+                $("#startDate").val('');
+                $("#endDate").val('');
+                $("#dayOfMonth").val('');
+            }
+
+            function formatDate(dateStr) {
+                if (!dateStr) return '';
+                return new Date(dateStr).toISOString().slice(0, 10);
+            }
+
+            function escape(str) {
+                if (!str) return '';
+                return str.replace(/&/g, "&amp;")
+                          .replace(/</g, "&lt;")
+                          .replace(/>/g, "&gt;");
+            }
+
+            function escapeAttr(str) {
+                if (!str) return '';
+                return str.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+            }
+        });
+    </script>
+}
